@@ -1,6 +1,9 @@
 reload:
   description: Reload localtuya and reconnect to all devices.
 
+export_keys:
+  description: Admin only. Return name, device ID, IP, protocol version and local key of every configured device (shown as the service response).
+
 set_dp:
   description: Change the value of a datapoint (DP)
   fields:

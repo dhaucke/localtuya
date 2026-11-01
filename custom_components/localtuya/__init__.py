@@ -14,6 +14,7 @@ from homeassistant.const import (
     CONF_DEVICE_ID,
     CONF_DEVICES,
     CONF_ENTITIES,
+    CONF_FRIENDLY_NAME,
     CONF_HOST,
     CONF_ID,
     CONF_PLATFORM,
@@ -22,7 +23,7 @@ from homeassistant.const import (
     EVENT_HOMEASSISTANT_STOP,
     SERVICE_RELOAD,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.event import async_track_time_interval
@@ -34,8 +35,10 @@ from .config_flow import ENTRIES_VERSION, config_schema
 from .const import (
     ATTR_UPDATED_AT,
     CONF_BATTERY_DP,
+    CONF_LOCAL_KEY,
     CONF_NO_CLOUD,
     CONF_PRODUCT_KEY,
+    CONF_PROTOCOL_VERSION,
     CONF_USER_ID,
     DATA_CLOUD,
     DATA_DISCOVERY,
@@ -72,6 +75,26 @@ def _platforms_for_entities(entities):
     ):
         platforms.add("sensor")
     return platforms
+
+SERVICE_EXPORT_KEYS = "export_keys"
+
+
+def _export_keys(entries):
+    """Return id, name, host, protocol and local key of all configured devices."""
+    return {
+        "devices": [
+            {
+                "name": dev.get(CONF_FRIENDLY_NAME),
+                "device_id": dev_id,
+                "host": dev.get(CONF_HOST),
+                "protocol_version": dev.get(CONF_PROTOCOL_VERSION),
+                "local_key": dev.get(CONF_LOCAL_KEY),
+            }
+            for entry in entries
+            for dev_id, dev in entry.data.get(CONF_DEVICES, {}).items()
+        ]
+    }
+
 
 SERVICE_SET_DP = "set_dp"
 SERVICE_SET_DP_SCHEMA = vol.Schema(
@@ -187,6 +210,18 @@ async def async_setup(hass: HomeAssistant, config: dict):
         DOMAIN,
         SERVICE_RELOAD,
         _handle_reload,
+    )
+
+    async def _handle_export_keys(call: ServiceCall):
+        """Return the stored local keys (admin only, response only)."""
+        return _export_keys(hass.config_entries.async_entries(DOMAIN))
+
+    async_register_admin_service(
+        hass,
+        DOMAIN,
+        SERVICE_EXPORT_KEYS,
+        _handle_export_keys,
+        supports_response=SupportsResponse.ONLY,
     )
 
     hass.services.async_register(
